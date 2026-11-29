@@ -25,6 +25,17 @@ describe('GET /api/demo/employee', () => {
     expect(res.body).toEqual({ success: true, data: mockEmployee });
   });
 
+  it('queries the employees table', async () => {
+    db.execute.mockResolvedValueOnce([[mockEmployee]]);
+
+    await request(app).get('/api/demo/employee');
+
+    expect(db.execute).toHaveBeenLastCalledWith(
+      expect.stringMatching(/FROM employees\b/),
+      ['EMP_1001'],
+    );
+  });
+
   it('returns 404 when employee does not exist', async () => {
     db.execute.mockResolvedValueOnce([[]]);
 

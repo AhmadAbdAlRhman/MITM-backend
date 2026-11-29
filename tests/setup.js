@@ -9,3 +9,4 @@ process.env.CORS_ORIGINS          = 'http://localhost:5173,http://192.168.56.30:
 process.env.LOG_LEVEL             = 'error';
 process.env.RATE_LIMIT_WINDOW_MS  = '60000';
 process.env.RATE_LIMIT_MAX_REQUESTS = '10000';
+process.env.TRAFFIC_PERSISTENCE_ENABLED = 'false';

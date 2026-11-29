@@ -5,10 +5,13 @@ const env = require('../config/env');
 function errorHandler(err, req, res, next) {
   const statusCode = err.statusCode ?? err.status ?? 500;
 
+  // JSON parse errors quote the request body, which may contain credentials.
+  const bodyError = err.type === 'entity.parse.failed';
+
   logger.error('unhandled error', {
     requestId: req.id,
-    message: err.message,
-    ...(env.NODE_ENV !== 'production' && { stack: err.stack }),
+    message: bodyError ? 'Malformed request body' : err.message,
+    ...(env.NODE_ENV !== 'production' && !bodyError && { stack: err.stack }),
   });
 
   const message =

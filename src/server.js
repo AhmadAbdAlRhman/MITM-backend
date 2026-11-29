@@ -3,17 +3,20 @@ require('dotenv').config();
 const app    = require('./app');
 const env    = require('./config/env');
 const logger = require('./utils/logger');
+const trafficService = require('./services/traffic.service');
 
 const server = app.listen(env.PORT, '0.0.0.0', () => {
   logger.info('DataLeak Impact Lab started', {
     port: env.PORT,
     environment: env.NODE_ENV,
+    trafficPersistence: env.TRAFFIC_PERSISTENCE_ENABLED,
   });
 });
 
 function shutdown(signal) {
   logger.info(`${signal} received — shutting down gracefully`);
-  server.close(() => {
+  server.close(async () => {
+    await trafficService.flush();
     logger.info('HTTP server closed');
     process.exit(0);
   });

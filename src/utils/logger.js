@@ -4,15 +4,17 @@ function currentLevel() {
   return LEVELS[process.env.LOG_LEVEL] ?? LEVELS.info;
 }
 
-const SENSITIVE_KEYS = new Set([
-  'password', 'authorization', 'token', 'cookie', 'secret', 'credential',
-]);
+const SENSITIVE_KEY = /passw(or)?d|authorization|token|cookie|secret|credential|api[-_]?key/i;
+const MAX_DEPTH = 6;
 
-function redact(obj, depth = 0) {
-  if (depth > 3 || obj === null || typeof obj !== 'object') return obj;
+function redact(value, depth = 0) {
+  if (value === null || typeof value !== 'object') return value;
+  // Never return an unchecked object: it could still hold a credential.
+  if (depth > MAX_DEPTH) return '[TRUNCATED]';
+  if (Array.isArray(value)) return value.map((v) => redact(v, depth + 1));
   const out = {};
-  for (const [k, v] of Object.entries(obj)) {
-    out[k] = SENSITIVE_KEYS.has(k.toLowerCase()) ? '[REDACTED]' : redact(v, depth + 1);
+  for (const [k, v] of Object.entries(value)) {
+    out[k] = SENSITIVE_KEY.test(k) ? '[REDACTED]' : redact(v, depth + 1);
   }
   return out;
 }

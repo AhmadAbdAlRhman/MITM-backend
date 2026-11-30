@@ -10,3 +10,5 @@ process.env.LOG_LEVEL             = 'error';
 process.env.RATE_LIMIT_WINDOW_MS  = '60000';
 process.env.RATE_LIMIT_MAX_REQUESTS = '10000';
 process.env.TRAFFIC_PERSISTENCE_ENABLED = 'false';
+// No proxy unless a test sets one, whatever the developer's shell contains.
+process.env.TRUST_PROXY = '';

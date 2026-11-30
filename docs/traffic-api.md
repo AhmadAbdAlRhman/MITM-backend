@@ -22,7 +22,12 @@ interface TrafficRecord {
 }
 ```
 
-`source` says who observed the request. `proxyMode: "direct"` on a backend record does **not** prove that nothing intercepted the request; the backend cannot detect a transparent proxy.
+`source` says who observed the request. On backend records, `proxyMode` depends only on the TCP peer:
+
+- `reverse`: the connection came from an address in `TRUST_PROXY`. `sourceIp` is then the client address that proxy reported in `X-Forwarded-For` (`null` if that value is not an IP address). Software on the proxy host itself can make this any address, so it is only as trustworthy as that host. **Every** connection from that host counts, including a `curl` run on it directly or a different tool on it that opens its own connection to the backend.
+- `direct`: any other peer. This does **not** prove that nothing intercepted the request; the backend cannot detect a transparent proxy.
+
+The TCP peer is written to the server log (`peerIp`), not to the traffic record.
 
 `requestId` comes from the client when it sends a valid one, so it is not guaranteed unique. Do not rely on it alone as a React list key.
 
@@ -132,6 +137,6 @@ Takes the same filters, plus `interval` = `minute` (default), `hour` or `day`.
 
 1. An ingestion route with authentication (for example a long random token from `.env`, compared in constant time), restricted to the Kali IP by application check and firewall, with its own body-size and rate limits.
 2. A mitmproxy addon that sends only the record fields above, with `source` set to `reverse_proxy` or `transparent_proxy`, and sets `X-Request-ID` and `X-Experiment-ID` on forwarded requests.
-3. In reverse-proxy mode, `TRUST_PROXY=<Kali IP>` so backend records show the real client. Leave it empty otherwise.
+3. Nginx reverse mode is already detected through `TRUST_PROXY` (see above). If mitmproxy also runs on the Kali host, those two cannot be told apart by address alone.
 4. End-to-end testing. A proxy record with no backend record of the same `requestId` means the request may never have reached the backend.
 5. Decide whether proxy records need a separate store, since they share the `TRAFFIC_MAX_RECORDS` limit with backend records.

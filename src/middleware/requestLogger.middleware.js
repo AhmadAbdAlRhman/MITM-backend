@@ -1,6 +1,7 @@
+const { isIP } = require('net');
 const logger = require('../utils/logger');
 const trafficService = require('../services/traffic.service');
-const { safeExperimentId, safePath } = require('../utils/trafficFields');
+const { PROXY_MODES, safeExperimentId, safePath } = require('../utils/trafficFields');
 
 // The monitor's own polling must not push research traffic out of the store.
 const MONITOR_PATH = /^\/api\/traffic(\/|$)/i;
@@ -9,6 +10,20 @@ const MONITOR_PATH = /^\/api\/traffic(\/|$)/i;
 function requestSize(headers) {
   if (headers['content-length'] !== undefined) return Number(headers['content-length']);
   return headers['transfer-encoding'] === undefined ? 0 : null;
+}
+
+// ::ffff:192.168.56.10 -> 192.168.56.10. Anything that is not an IP address
+// (a trusted proxy can forward arbitrary text) becomes null.
+const plainIp = (ip) => {
+  const plain = ip?.replace(/^::ffff:(?=\d+\.\d+\.\d+\.\d+$)/i, '');
+  return isIP(plain) ? plain : null;
+};
+
+// Decided by the TCP peer, never by forwarding headers, which clients can forge.
+// Uses the same compiled TRUST_PROXY rule that Express applies to req.ip.
+function proxyModeFor(req, peerIp) {
+  const trusts = req.app.get('trust proxy fn');
+  return peerIp && trusts(peerIp, 0) ? PROXY_MODES.reverse_proxy : PROXY_MODES.backend;
 }
 
 // Counts response body bytes as they are written, without keeping them.
@@ -37,8 +52,11 @@ function requestLogger(req, res, next) {
   const timestamp = new Date().toISOString();
   // Captured now: routers rewrite req.url while handling the request.
   const path = safePath(req.originalUrl);
-  // req.ip is unavailable once the socket is destroyed, so read it now.
-  const sourceIp = req.ip ?? null;
+  // Addresses are unavailable once the socket is destroyed, so read them now.
+  // req.ip is the original client when the peer is trusted, otherwise the peer.
+  const sourceIp = plainIp(req.ip);
+  const peerIp = plainIp(req.socket.remoteAddress);
+  const proxyMode = proxyModeFor(req, peerIp);
   const responseBytes = countResponseBytes(res);
   let done = false;
 
@@ -59,6 +77,8 @@ function requestLogger(req, res, next) {
       status,
       durationMs,
       ip:           sourceIp,
+      peerIp,
+      proxyMode,
       contentLength: res.getHeader('content-length') ?? null,
       experimentId,
       ...(aborted && { aborted }),
@@ -78,7 +98,7 @@ function requestLogger(req, res, next) {
       responseSizeBytes: bodyless ? 0 : responseBytes(),
       experimentId,
       source: 'backend',
-      proxyMode: 'direct',
+      proxyMode,
       aborted,
     });
   }

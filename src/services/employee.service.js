@@ -4,4 +4,13 @@ async function getEmployeeByCode(employeeCode) {
   return employeeRepository.findByEmployeeCode(employeeCode);
 }
 
-module.exports = { getEmployeeByCode };
+async function createTestEmployee(employee) {
+  await employeeRepository.insertTestEmployee(employee);
+  return employee;
+}
+
+function getTestEmployee(employeeId) {
+  return employeeRepository.findTestEmployee(employeeId);
+}
+
+module.exports = { getEmployeeByCode, createTestEmployee, getTestEmployee };
